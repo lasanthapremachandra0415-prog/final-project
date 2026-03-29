@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Wayfare — Travel Cost Estimator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --ink: #0d0d0d;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --accent: #d4522a;
+    --accent2: #2a6dd4;
+    --muted: #888070;
+    --card: #ffffff;
+    --border: #d8d0c0;
+    --radius: 16px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0; opacity: 0.6;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 28px 48px 24px;
+    border-bottom: 1.5px solid var(--border);
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1.6rem;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .tagline { font-size: 0.72rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  /* ── HERO ── */
+  .hero { position: relative; z-index: 5; padding: 60px 48px 40px; }
+  .hero-title {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(2.8rem, 6vw, 5rem);
+    line-height: 1.05;
+    color: var(--ink);
+    max-width: 700px;
+  }
+  .hero-title em { color: var(--accent); font-style: italic; }
+
+  /* ── SEARCH FORM ── */
+  .search-card {
+    position: relative; z-index: 5;
+    margin: 0 48px 48px;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 36px 40px;
+    box-shadow: 0 4px 40px rgba(0,0,0,0.06);
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr auto;
+    gap: 16px;
+    align-items: end;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label {
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .field input, .field select {
+    background: var(--cream);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.88rem;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(212,82,42,0.12);
+  }
+  .field input::placeholder { color: var(--muted); }
+
+  .search-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 28px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+    white-space: nowrap;
+    box-shadow: 0 4px 16px rgba(212,82,42,0.25);
+  }
+  .search-btn:hover { background: #b8411f; box-shadow: 0 6px 24px rgba(212,82,42,0.35); }
+  .search-btn:active { transform: scale(0.98); }
+  .search-btn:disabled { background: var(--muted); box-shadow: none; cursor: not-allowed; }
+
+  /* trip type toggle */
+  .trip-toggle {
+    display: flex; gap: 0; margin-bottom: 24px;
+    background: var(--cream); border-radius: 10px; padding: 4px;
+    width: fit-content; border: 1.5px solid var(--border);
+  }
+  .trip-toggle button {
+    background: none; border: none; padding: 8px 20px;
+    font-family: 'DM Mono', monospace; font-size: 0.75rem;
+    color: var(--muted); cursor: pointer; border-radius: 7px;
+    transition: all 0.18s; letter-spacing: 0.05em;
+  }
+  .trip-toggle button.active {
+    background: var(--card); color: var(--ink); font-weight: 500;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+
+  /* class selector */
+  .class-select-wrap { position: relative; }
+  .class-select-wrap::after {
+    content: '▾'; position: absolute; right: 14px; top: 50%;
+    transform: translateY(-50%); color: var(--muted); pointer-events: none; font-size: 0.75rem;
+  }
+
+  /* ── LOADING ── */
+  .loading-bar {
+    display: none;
+    margin: 0 48px 16px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .loading-bar.active { display: block; }
+  .loading-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 99px;
+    animation: loadfill 2.5s ease forwards;
+  }
+  @keyframes loadfill { 0%{width:0%} 80%{width:85%} 100%{width:90%} }
+
+  .status-msg {
+    margin: 0 48px 24px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-style: italic;
+    min-height: 20px;
+  }
+
+  /* ── RESULTS ── */
+  .results-section { position: relative; z-index: 5; padding: 0 48px 60px; }
+  .results-header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 28px; flex-wrap: wrap; gap: 10px;
+  }
+  .results-title-group { display: flex; align-items: baseline; gap: 16px; }
+  .results-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.3rem; font-weight: 700;
+  }
+  .results-meta { font-size: 0.75rem; color: var(--muted); }
+
+  .sort-bar { display: flex; gap: 8px; align-items: center; }
+  .sort-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  .sort-btn {
+    background: none; border: 1.5px solid var(--border);
+    border-radius: 8px; padding: 5px 12px;
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    cursor: pointer; color: var(--muted); transition: all 0.15s;
+  }
+  .sort-btn.active, .sort-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .route-cards { display: flex; flex-direction: column; gap: 16px; }
+
+  .route-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    display: grid;
+    grid-template-columns: 56px 1fr auto;
+    gap: 20px;
+    align-items: start;
+    transition: box-shadow 0.2s, border-color 0.2s, transform 0.2s;
+    animation: slideUp 0.4s ease both;
+    cursor: pointer;
+  }
+  .route-card:hover {
+    box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  @keyframes slideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+  .route-card.best-value { border-color: var(--accent); background: #fff9f6; }
+  .route-card.fastest { border-color: var(--accent2); background: #f6f9ff; }
+
+  .transport-icon {
+    width: 52px; height: 52px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    flex-shrink: 0;
+  }
+  .icon-flight { background: #fff0eb; }
+  .icon-train  { background: #ebf0ff; }
+  .icon-bus    { background: #ebffee; }
+  .icon-car    { background: #fff8eb; }
+  .icon-ship   { background: #ebfff8; }
+
+  .route-info { display: flex; flex-direction: column; gap: 6px; }
+  .route-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 1.05rem;
+  }
+  .route-details { font-size: 0.78rem; color: var(--muted); }
+  .route-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .tag {
+    font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 99px; font-weight: 500;
+  }
+  .tag-best  { background: #ffe5dc; color: var(--accent); }
+  .tag-fast  { background: #dce8ff; color: var(--accent2); }
+  .tag-eco   { background: #dcfce7; color: #166534; }
+  .tag-direct{ background: #f3f4f6; color: #374151; }
+
+  /* progress bar for duration comparison */
+  .duration-bar {
+    margin-top: 8px; height: 3px;
+    background: var(--border); border-radius: 99px; overflow: hidden;
+    max-width: 240px;
+  }
+  .duration-bar-fill { height: 100%; border-radius: 99px; background: var(--accent2); transition: width 0.5s ease; }
+
+  .route-price { text-align: right; }
+  .price-main {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1.6rem;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .price-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+  /* expand breakdown */
+  .route-card-expanded {
+    display: none;
+    grid-column: 1 / -1;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--ink);
+    line-height: 1.8;
+  }
+  .route-card.open .route-card-expanded { display: block; }
+
+  .expand-btn {
+    background: none; border: 1.5px solid var(--border);
+    border-radius: 8px; padding: 7px 14px;
+    font-family: 'DM Mono', monospace; font-size: 0.72rem;
+    cursor: pointer; color: var(--muted);
+    transition: border-color 0.2s, color 0.2s;
+    margin-top: 10px; display: inline-block;
+  }
+  .expand-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .breakdown-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px; margin-top: 12px;
+  }
+  .breakdown-item {
+    background: var(--cream); border-radius: 10px; padding: 14px 16px;
+  }
+  .breakdown-item-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  .breakdown-item-val { font-size: 0.95rem; font-weight: 600; margin-top: 4px; }
+
+  .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .pros-box, .cons-box { padding: 12px 16px; border-radius: 10px; font-size: 0.78rem; line-height: 1.6; }
+  .pros-box { background: #dcfce7; color: #166534; }
+  .cons-box { background: #fff0eb; color: #8b3210; }
+  .pros-box strong, .cons-box strong { display: block; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; opacity: 0.7; }
+
+  /* ── AI SUMMARY ── */
+  .ai-summary {
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 28px;
+    font-size: 0.88rem;
+    line-height: 1.75;
+    position: relative;
+    overflow: hidden;
+  }
+  .ai-summary::before {
+    content: '✦ AI RECOMMENDATION';
+    display: block;
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .ai-summary-text { font-family: 'Instrument Serif', serif; font-size: 1.05rem; line-height: 1.7; }
+
+  /* ── COMPARE BAR ── */
+  .compare-bar {
+    display: none;
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: var(--paper);
+    border-radius: 14px; padding: 16px 28px;
+    font-size: 0.82rem; align-items: center; gap: 20px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.25);
+    z-index: 100; white-space: nowrap;
+  }
+  .compare-bar.visible { display: flex; animation: slideUp 0.3s ease; }
+  .compare-clear { background: none; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 6px 14px; color: var(--paper); font-family: 'DM Mono',monospace; font-size: 0.72rem; cursor: pointer; }
+  .compare-clear:hover { background: rgba(255,255,255,0.1); }
+  .compare-go { background: var(--accent); border: none; border-radius: 8px; padding: 8px 18px; color: #fff; font-family: 'Syne',sans-serif; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center; padding: 80px 20px;
+    color: var(--muted); font-size: 0.88rem; line-height: 1.9;
+    display: none;
+  }
+  .empty-state.visible { display: block; }
+  .empty-icon { font-size: 3rem; margin-bottom: 16px; display: block; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    header, .hero, .search-card, .loading-bar, .status-msg, .results-section { padding-left: 20px; padding-right: 20px; }
+    .search-card { margin: 0 20px 32px; }
+    .loading-bar, .status-msg { margin-left: 20px; margin-right: 20px; }
+    .form-grid { grid-template-columns: 1fr 1fr; }
+    .search-btn { grid-column: 1 / -1; }
+    .route-card { grid-template-columns: 44px 1fr; }
+    .route-price { grid-column: 2; text-align: left; }
+    .pros-cons { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    header { padding: 20px; }
+    .hero { padding: 36px 20px 28px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .route-card { padding: 20px; }
+    .trip-toggle { width: 100%; }
+    .trip-toggle button { flex: 1; }
+  }
+
+  .error-msg {
+    background: #fff0eb; border: 1.5px solid #f0a080;
+    border-radius: 10px; padding: 14px 18px;
+    font-size: 0.82rem; color: #8b3210; margin-bottom: 20px; display: none;
+  }
+  .error-msg.visible { display: block; }
+
+  /* checkbox for compare */
+  .compare-check {
+    width: 18px; height: 18px; border-radius: 5px;
+    border: 1.5px solid var(--border); background: var(--cream);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; transition: all 0.15s;
+    position: absolute; top: 16px; right: 16px;
+    font-size: 11px;
+  }
+  .compare-check.checked { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .route-card { position: relative; }
+
+  /* popular routes */
+  .quick-routes { margin: 0 48px 28px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .quick-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  .quick-btn {
+    background: var(--card); border: 1.5px solid var(--border);
+    border-radius: 8px; padding: 6px 14px; font-family: 'DM Mono', monospace;
+    font-size: 0.73rem; cursor: pointer; color: var(--ink);
+    transition: all 0.15s;
+  }
+  .quick-btn:hover { border-color: var(--accent); color: var(--accent); background: #fff9f6; }
+
+  /* skeleton loader */
+  .skeleton { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .skel-card {
+    background: var(--card); border: 1.5px solid var(--border);
+    border-radius: var(--radius); padding: 28px 32px;
+    display: grid; grid-template-columns: 56px 1fr auto; gap: 20px;
+    align-items: center; margin-bottom: 16px;
+  }
+  .skel-icon { width: 52px; height: 52px; border-radius: 12px; background: var(--cream); }
+  .skel-line { height: 14px; background: var(--cream); border-radius: 6px; }
+  .skel-price { width: 80px; height: 28px; background: var(--cream); border-radius: 6px; margin-left: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="logo-dot"></span>Wayfare</div>
+  <div class="tagline">AI Travel Cost Estimator</div>
+</header>
+
+<section class="hero">
+  <h1 class="hero-title">Find your <em>best route</em>,<br>know your real cost.</h1>
+</section>
+
+<div class="search-card">
+  <div class="trip-toggle">
+    <button class="active" onclick="setTripType('one-way',this)">One-way</button>
+    <button onclick="setTripType('round-trip',this)">Round trip</button>
+    <button onclick="setTripType('multi-city',this)">Multi-city</button>
+  </div>
+  <div class="form-grid">
+    <div class="field">
+      <label>From</label>
+      <input type="text" id="from" placeholder="e.g. Colombo" />
+    </div>
+    <div class="field">
+      <label>To</label>
+      <input type="text" id="to" placeholder="e.g. Bangkok" />
+    </div>
+    <div class="field">
+      <label>Depart</label>
+      <input type="date" id="date" />
+    </div>
+    <div class="field">
+      <label>Return</label>
+      <input type="date" id="returnDate" id="returnDate" disabled style="opacity:0.4" />
+    </div>
+    <div class="field">
+      <label>Travelers</label>
+      <input type="number" id="travelers" min="1" max="20" value="1" />
+    </div>
+    <div class="field class-select-wrap">
+      <label>Class</label>
+      <select id="travelClass">
+        <option value="economy">Economy</option>
+        <option value="premium">Premium Economy</option>
+        <option value="business">Business</option>
+        <option value="first">First Class</option>
+      </select>
+    </div>
+    <button class="search-btn" id="searchBtn" onclick="doSearch()" style="grid-column: span 2;">Search Routes →</button>
+  </div>
+</div>
+
+<div class="quick-routes" id="quickRoutes">
+  <span class="quick-label">Popular:</span>
+  <button class="quick-btn" onclick="fillRoute('Colombo','Bangkok')">Colombo → Bangkok</button>
+  <button class="quick-btn" onclick="fillRoute('London','Paris')">London → Paris</button>
+  <button class="quick-btn" onclick="fillRoute('New York','Los Angeles')">NYC → LA</button>
+  <button class="quick-btn" onclick="fillRoute('Dubai','Singapore')">Dubai → Singapore</button>
+  <button class="quick-btn" onclick="fillRoute('Tokyo','Seoul')">Tokyo → Seoul</button>
+</div>
+
+<div class="loading-bar" id="loadingBar"><div class="loading-bar-fill" id="loadingFill"></div></div>
+<div class="status-msg" id="statusMsg"></div>
+
+<section class="results-section" id="resultsSection" style="display:none">
+  <div class="results-header">
+    <div class="results-title-group">
+      <span class="results-title" id="resultsTitle">Travel Options</span>
+      <span class="results-meta" id="resultsMeta"></span>
+    </div>
+    <div class="sort-bar">
+      <span class="sort-label">Sort:</span>
+      <button class="sort-btn active" id="sortPrice" onclick="sortResults('price',this)">Price</button>
+      <button class="sort-btn" id="sortTime" onclick="sortResults('time',this)">Duration</button>
+      <button class="sort-btn" id="sortValue" onclick="sortResults('value',this)">Best Value</button>
+    </div>
+  </div>
+  <div class="error-msg" id="errorMsg"></div>
+  <div id="aiSummaryBox"></div>
+  <div class="route-cards" id="routeCards"></div>
+</section>
+
+<div class="empty-state" id="emptyState">
+  <span class="empty-icon">🗺️</span>
+  Enter your trip details above to compare travel options<br>with real AI-powered cost estimates.
+</div>
+
+<div class="compare-bar" id="compareBar">
+  <span id="compareCount">0 selected</span>
+  <button class="compare-clear" onclick="clearCompare()">Clear</button>
+  <button class="compare-go" onclick="compareOptions()">Compare Options →</button>
+</div>
+
+<script>
+let searching = false;
+let tripType = 'one-way';
+let currentResults = null;
+let selectedForCompare = new Set();
+
+function setTripType(type, btn) {
+  tripType = type;
+  document.querySelectorAll('.trip-toggle button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const returnInput = document.getElementById('returnDate');
+  returnInput.disabled = type !== 'round-trip';
+  returnInput.style.opacity = type === 'round-trip' ? '1' : '0.4';
+}
+
+function fillRoute(from, to) {
+  document.getElementById('from').value = from;
+  document.getElementById('to').value = to;
+  document.getElementById('from').focus();
+}
+
+async function doSearch() {
+  if (searching) return;
+  const from = document.getElementById('from').value.trim();
+  const to = document.getElementById('to').value.trim();
+  const date = document.getElementById('date').value;
+  const travelers = parseInt(document.getElementById('travelers').value) || 1;
+  const travelClass = document.getElementById('travelClass').value;
+
+  if (!from || !to) { showError('Please enter both origin and destination.'); return; }
+
+  searching = true;
+  document.getElementById('searchBtn').disabled = true;
+  document.getElementById('errorMsg').classList.remove('visible');
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('emptyState').classList.remove('visible');
+  document.getElementById('quickRoutes').style.display = 'none';
+  selectedForCompare.clear();
+  updateCompareBar();
+
+  const lb = document.getElementById('loadingBar');
+  lb.classList.add('active');
+  lb.querySelector('.loading-bar-fill').style.animation = 'none';
+  lb.querySelector('.loading-bar-fill').offsetHeight;
+  lb.querySelector('.loading-bar-fill').style.animation = '';
+
+  showSkeletons();
+
+  const statuses = ['Checking routes and schedules…','Estimating fares and fees…','Comparing travel options…','Generating your summary…'];
+  let si = 0;
+  const statusEl = document.getElementById('statusMsg');
+  statusEl.textContent = statuses[si];
+  const statusInterval = setInterval(() => { si = (si+1)%statuses.length; statusEl.textContent = statuses[si]; }, 1800);
+
+  try {
+    const result = await callClaudeAPI(from, to, date, travelers, travelClass);
+    clearInterval(statusInterval);
+    statusEl.textContent = '';
+    lb.classList.remove('active');
+    currentResults = { data: result, from, to, travelers };
+    renderResults(result, from, to, travelers);
+  } catch(e) {
+    clearInterval(statusInterval);
+    statusEl.textContent = '';
+    lb.classList.remove('active');
+    document.getElementById('routeCards').innerHTML = '';
+    showError('Something went wrong. Please try again. (' + e.message + ')');
+    document.getElementById('resultsSection').style.display = 'block';
+  } finally {
+    searching = false;
+    document.getElementById('searchBtn').disabled = false;
+  }
+}
+
+function showSkeletons() {
+  const container = document.getElementById('routeCards');
+  container.innerHTML = [1,2,3].map(() => `
+    <div class="skel-card skeleton">
+      <div class="skel-icon"></div>
+      <div>
+        <div class="skel-line" style="width:55%;margin-bottom:10px"></div>
+        <div class="skel-line" style="width:80%;margin-bottom:8px;height:10px;opacity:0.5"></div>
+        <div class="skel-line" style="width:35%;height:10px;opacity:0.4"></div>
+      </div>
+      <div class="skel-price"></div>
+    </div>`).join('');
+  document.getElementById('aiSummaryBox').innerHTML = '';
+  document.getElementById('resultsSection').style.display = 'block';
+}
+
+async function callClaudeAPI(from, to, date, travelers, travelClass) {
+  const dateStr = date ? `on ${date}` : 'soon';
+  const prompt = `You are a travel cost estimation AI. The user wants to travel from "${from}" to "${to}" ${dateStr} with ${travelers} traveler(s) in ${travelClass} class.
+
+Provide realistic travel options with accurate cost estimates. Return ONLY a valid JSON object — no markdown, no explanation, just JSON.
+
+{
+  "summary": "A 2-3 sentence recommendation paragraph picking the best option and why.",
+  "options": [
+    {
+      "type": "flight|train|bus|car|ferry",
+      "name": "e.g. Direct Flight — SriLankan Airlines",
+      "duration": "e.g. 3h 20m",
+      "durationMinutes": 200,
+      "details": "e.g. Non-stop, departs CMB 08:00, arrives BKK 14:20 (local)",
+      "tags": ["best_value"|"fastest"|"eco_friendly"|"direct"],
+      "baseFare": 210,
+      "taxes": 35,
+      "fees": 18,
+      "extras": 15,
+      "totalPerPerson": 278,
+      "currency": "USD",
+      "breakdown": { "Base fare": "$210", "Taxes & surcharges": "$35", "Booking fee": "$18" },
+      "pros": "Fastest option, direct route",
+      "cons": "More expensive than alternatives"
+    }
+  ]
+}
+
+Include durationMinutes as an integer. Provide 3–5 realistic options. Tag one as "best_value" and one as "fastest". Return only JSON.`;
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 1000,
+      messages: [{ role: "user", content: prompt }]
+    })
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${response.status}`);
+  }
+  const data = await response.json();
+  const text = data.content.map(b => b.text || '').join('');
+  const clean = text.replace(/```json|```/g, '').trim();
+  return JSON.parse(clean);
+}
+
+const ICONS = { flight:'✈️', train:'🚆', bus:'🚌', car:'🚗', ferry:'⛴️', ship:'⛴️' };
+const ICON_CLASS = { flight:'icon-flight', train:'icon-train', bus:'icon-bus', car:'icon-car', ferry:'icon-ship', ship:'icon-ship' };
+
+function sortResults(by, btn) {
+  if (!currentResults) return;
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const opts = [...currentResults.data.options];
+  if (by === 'price') opts.sort((a,b) => (a.totalPerPerson||0) - (b.totalPerPerson||0));
+  else if (by === 'time') opts.sort((a,b) => (a.durationMinutes||999) - (b.durationMinutes||999));
+  else if (by === 'value') {
+    opts.sort((a,b) => {
+      const aScore = (a.tags||[]).includes('best_value') ? -1 : 0;
+      const bScore = (b.tags||[]).includes('best_value') ? -1 : 0;
+      return aScore - bScore;
+    });
+  }
+  renderCards(opts, currentResults.travelers);
+}
+
+function renderResults(data, from, to, travelers) {
+  document.getElementById('resultsTitle').textContent = `${from} → ${to}`;
+  document.getElementById('resultsMeta').textContent =
+    `${data.options?.length || 0} options · ${travelers} traveler${travelers>1?'s':''} · Estimates in USD`;
+
+  const summaryBox = document.getElementById('aiSummaryBox');
+  summaryBox.innerHTML = data.summary
+    ? `<div class="ai-summary"><div class="ai-summary-text">${escHtml(data.summary)}</div></div>`
+    : '';
+
+  renderCards(data.options || [], travelers);
+  document.getElementById('resultsSection').style.display = 'block';
+}
+
+function renderCards(options, travelers) {
+  const maxDuration = Math.max(...options.map(o => o.durationMinutes || 0));
+  const container = document.getElementById('routeCards');
+  container.innerHTML = '';
+
+  options.forEach((opt, i) => {
+    const tags = opt.tags || [];
+    const isBest = tags.includes('best_value');
+    const isFast = tags.includes('fastest');
+    const icon = ICONS[opt.type] || '🛣️';
+    const iconCls = ICON_CLASS[opt.type] || 'icon-car';
+    const isSelected = selectedForCompare.has(i);
+
+    const tagHTML = [
+      isBest ? '<span class="tag tag-best">Best Value</span>' : '',
+      isFast ? '<span class="tag tag-fast">Fastest</span>' : '',
+      tags.includes('eco_friendly') ? '<span class="tag tag-eco">Eco</span>' : '',
+      tags.includes('direct') ? '<span class="tag tag-direct">Direct</span>' : '',
+    ].filter(Boolean).join('');
+
+    const breakdownHTML = Object.entries(opt.breakdown || {}).map(([k,v]) =>
+      `<div class="breakdown-item"><div class="breakdown-item-label">${escHtml(k)}</div><div class="breakdown-item-val">${escHtml(v)}</div></div>`
+    ).join('');
+
+    const total = opt.totalPerPerson * travelers;
+    const pct = maxDuration > 0 ? Math.round((opt.durationMinutes || 0) / maxDuration * 100) : 50;
+    const barColor = isFast ? '#2a6dd4' : isBest ? '#d4522a' : '#888070';
+
+    const card = document.createElement('div');
+    card.className = `route-card${isBest?' best-value':''}${isFast?' fastest':''}`;
+    card.style.animationDelay = `${i * 0.07}s`;
+    card.dataset.index = i;
+    card.innerHTML = `
+      <div class="transport-icon ${iconCls}">${icon}</div>
+      <div class="route-info">
+        <div class="route-name">${escHtml(opt.name || opt.type)}</div>
+        <div class="route-details">${escHtml(opt.duration || '')}${opt.details ? ' · ' + escHtml(opt.details) : ''}</div>
+        <div class="route-tags">${tagHTML}</div>
+        <div class="duration-bar" title="${opt.duration}">
+          <div class="duration-bar-fill" style="width:${pct}%;background:${barColor}"></div>
+        </div>
+        <button class="expand-btn" onclick="event.stopPropagation();toggleCard(this)">Show breakdown ↓</button>
+      </div>
+      <div class="route-price">
+        <div class="price-main">${opt.currency||'$'}${total.toLocaleString()}</div>
+        <div class="price-sub">${travelers > 1 ? `$${opt.totalPerPerson}/person · ${travelers} travelers` : 'per person'}</div>
+      </div>
+      <div class="compare-check${isSelected?' checked':''}" onclick="event.stopPropagation();toggleCompare(${i},this)">${isSelected?'✓':''}</div>
+      <div class="route-card-expanded">
+        <strong>Cost Breakdown</strong>
+        <div class="breakdown-grid">${breakdownHTML}</div>
+        <div class="pros-cons">
+          ${opt.pros ? `<div class="pros-box"><strong>Pros</strong>${escHtml(opt.pros)}</div>` : ''}
+          ${opt.cons ? `<div class="cons-box"><strong>Cons</strong>${escHtml(opt.cons)}</div>` : ''}
+        </div>
+      </div>
+    `;
+    card.addEventListener('click', (e) => {
+      if (e.target.classList.contains('expand-btn') || e.target.classList.contains('compare-check')) return;
+    });
+    container.appendChild(card);
+  });
+}
+
+function toggleCard(btn) {
+  const card = btn.closest('.route-card');
+  card.classList.toggle('open');
+  btn.textContent = card.classList.contains('open') ? 'Hide breakdown ↑' : 'Show breakdown ↓';
+}
+
+function toggleCompare(index, el) {
+  if (selectedForCompare.has(index)) {
+    selectedForCompare.delete(index);
+    el.classList.remove('checked');
+    el.textContent = '';
+  } else if (selectedForCompare.size < 3) {
+    selectedForCompare.add(index);
+    el.classList.add('checked');
+    el.textContent = '✓';
+  }
+  updateCompareBar();
+}
+
+function updateCompareBar() {
+  const bar = document.getElementById('compareBar');
+  document.getElementById('compareCount').textContent = `${selectedForCompare.size} selected`;
+  bar.classList.toggle('visible', selectedForCompare.size >= 2);
+}
+
+function clearCompare() {
+  selectedForCompare.clear();
+  document.querySelectorAll('.compare-check').forEach(el => {
+    el.classList.remove('checked'); el.textContent = '';
+  });
+  updateCompareBar();
+}
+
+function compareOptions() {
+  if (!currentResults || selectedForCompare.size < 2) return;
+  const opts = [...selectedForCompare].map(i => currentResults.data.options[i]);
+  const names = opts.map(o => o.name).join(' vs ');
+  alert(`Comparing: ${names}\n\nThis feature would open a detailed side-by-side comparison. Integrate with your preferred modal or route to a comparison page.`);
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+document.addEventListener('keydown', e => { if(e.key==='Enter') doSearch(); });
+document.getElementById('date').value = new Date().toISOString().split('T')[0];
+document.getElementById('emptyState').classList.add('visible');
+</script>
+</body>
+</html>
